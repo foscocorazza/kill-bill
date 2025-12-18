@@ -27,7 +27,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 @Composable
 fun ConfirmationScreen(
     payer: String,
-    viewModel: ConfirmationViewModel = viewModel(factory = ConfirmationViewModel.Factory)
+    viewModel: ConfirmationViewModel = viewModel(factory = ConfirmationViewModel.Factory),
+    onScanNext: () -> Unit,
+    onFinish: () -> Unit
 ) {
     val splitTotals by viewModel.splitTotals.collectAsState()
     val total by viewModel.total.collectAsState()
@@ -96,10 +98,10 @@ fun ConfirmationScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-            Button(onClick = { /* TODO: Handle save */ }) {
-                Text("Save Session")
+            Button(onClick = onFinish) {
+                Text("Finish Session")
             }
-            Button(onClick = { /* TODO: Handle scan next */ }) {
+            Button(onClick = onScanNext) {
                 Text("Scan Next Receipt")
             }
         }

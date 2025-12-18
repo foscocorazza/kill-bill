@@ -10,7 +10,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.example.killbill.data.AppDatabase
 import com.example.killbill.data.model.User
-import com.example.killbill.data.mock.Item
+import com.example.killbill.parsers.ParsedItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,7 +46,7 @@ class ConfirmationViewModel(
         val totalAmount = savedStateHandle.get<Float>("total") ?: 0.0f
         _total.value = totalAmount.toString().toDouble()
 
-        val items = Json.decodeFromString<List<Item>>(itemsJson)
+        val items = Json.decodeFromString<List<ParsedItem>>(itemsJson)
         val splits = Json.decodeFromString<Map<String, Map<Int, Boolean>>>(splitsJson)
 
         val userTotals = mutableMapOf<String, Double>()
@@ -57,7 +57,7 @@ class ConfirmationViewModel(
         items.forEach { item ->
             val itemSplits = splits[item.description]
             val numberOfPeople = itemSplits?.count { it.value } ?: 1
-            val amountPerPerson = item.amount / numberOfPeople
+            val amountPerPerson = if (numberOfPeople > 0) item.amount / numberOfPeople else 0.0
 
             itemSplits?.forEach { (userId, isSelected) ->
                 if (isSelected) {

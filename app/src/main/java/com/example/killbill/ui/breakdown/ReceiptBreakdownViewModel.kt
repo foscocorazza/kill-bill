@@ -7,9 +7,9 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.example.killbill.data.AppDatabase
-import com.example.killbill.data.mock.MockDataProvider
-import com.example.killbill.data.mock.MockReceipt
 import com.example.killbill.data.model.User
+import com.example.killbill.parsers.LidlReceiptParser
+import com.example.killbill.parsers.ParsedReceipt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,8 +20,8 @@ class ReceiptBreakdownViewModel(application: Application) : AndroidViewModel(app
 
     private val userDao = AppDatabase.getDatabase(application).userDao()
 
-    private val _receipt = MutableStateFlow<MockReceipt?>(null)
-    val receipt: StateFlow<MockReceipt?> = _receipt.asStateFlow()
+    private val _receipt = MutableStateFlow<ParsedReceipt?>(null)
+    val receipt: StateFlow<ParsedReceipt?> = _receipt.asStateFlow()
 
     private val _users = MutableStateFlow<List<User>>(emptyList())
     val users: StateFlow<List<User>> = _users.asStateFlow()
@@ -33,17 +33,15 @@ class ReceiptBreakdownViewModel(application: Application) : AndroidViewModel(app
     init {
         viewModelScope.launch {
             _users.value = userDao.getAll()
-            loadMockReceipt()
         }
     }
 
-    private fun loadMockReceipt() {
-        val mockReceipt = MockDataProvider.getMockReceipt()
-        _receipt.value = mockReceipt
-        // Initialize splits
-        val initialSplits = mockReceipt.items.associate { (description, _) ->
+    fun parseOcrText(text: String) {
+        val parsedReceipt = LidlReceiptParser.parse(text)
+        _receipt.value = parsedReceipt
+        val initialSplits = parsedReceipt.items.associate { item ->
             val userSplits = _users.value.associate { user -> user.id to false }
-            description to userSplits
+            item.description to userSplits
         }
         _itemSplits.value = initialSplits
     }

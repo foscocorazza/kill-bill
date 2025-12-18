@@ -16,6 +16,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -24,17 +25,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.killbill.data.mock.Item
+import com.example.killbill.parsers.ParsedItem
 
 @Composable
 fun ReceiptBreakdownScreen(
     payer: String,
     viewModel: ReceiptBreakdownViewModel = viewModel(factory = ReceiptBreakdownViewModel.Factory),
-    onConfirm: (List<Item>, Map<String, Map<Int, Boolean>>, Double) -> Unit
+    ocrText: String,
+    onConfirm: (List<ParsedItem>, Map<String, Map<Int, Boolean>>, Double) -> Unit
 ) {
     val receipt by viewModel.receipt.collectAsState()
     val users by viewModel.users.collectAsState()
     val itemSplits by viewModel.itemSplits.collectAsState()
+
+    LaunchedEffect(ocrText) {
+        viewModel.parseOcrText(ocrText)
+    }
 
     Column(
         modifier = Modifier
@@ -48,17 +54,17 @@ fun ReceiptBreakdownScreen(
             modifier = Modifier.padding(bottom = 16.dp)
         )
 
-        receipt?.let { mockReceipt ->
+        receipt?.let { parsedReceipt ->
             LazyColumn(modifier = Modifier.weight(1f)) {
-                items(mockReceipt.items) { (description, amount) ->
+                items(parsedReceipt.items) { item ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(text = description)
-                        Text(text = "%.2f".format(amount))
+                        Text(text = item.description)
+                        Text(text = "%.2f".format(item.amount))
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -66,8 +72,8 @@ fun ReceiptBreakdownScreen(
                     ) {
                         users.forEach { user ->
                             Checkbox(
-                                checked = itemSplits[description]?.get(user.id) ?: false,
-                                onCheckedChange = { viewModel.toggleSplit(description, user.id) }
+                                checked = itemSplits[item.description]?.get(user.id) ?: false,
+                                onCheckedChange = { viewModel.toggleSplit(item.description, user.id) }
                             )
                             Text(user.name)
                         }
@@ -78,21 +84,22 @@ fun ReceiptBreakdownScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(text = "Total", fontWeight = FontWeight.Bold)
-                Text(text = "%.2f".format(mockReceipt.total), fontWeight = FontWeight.Bold)
+            parsedReceipt.total?.let {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(text = "Total", fontWeight = FontWeight.Bold)
+                    Text(text = "%.2f".format(it), fontWeight = FontWeight.Bold)
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
             Button(
                 onClick = { 
-                    val items = mockReceipt.items.map { Item(it.first, it.second) }
-                    onConfirm(items, itemSplits, mockReceipt.total)
+                    onConfirm(parsedReceipt.items, itemSplits, parsedReceipt.total ?: 0.0)
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -103,7 +110,7 @@ fun ReceiptBreakdownScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                Text("Loading receipt...")
+                Text("Processing receipt...")
             }
         }
     }

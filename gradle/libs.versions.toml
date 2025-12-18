@@ -16,6 +16,9 @@ navigationCompose = "2.7.7"
 room = "2.6.1"
 camerax = "1.5.2"
 accompanistPermissions = "0.37.3"
+mlkitTextRecognition = "16.0.1"
+imageCropper = "4.5.0"
+playServicesTasks = "18.4.0"
 kotlinKapt = "1.9.22"
 kotlinSerialization = "1.9.22"
 kotlinxSerializationJson = "1.6.3"
@@ -61,6 +64,12 @@ accompanist-permissions = { group = "com.google.accompanist", name = "accompanis
 # Serialization
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
 
+# ML Kit
+mlkit-text-recognition = { group = "com.google.mlkit", name = "text-recognition", version.ref = "mlkitTextRecognition" }
+play-services-tasks = { group = "com.google.android.gms", name = "play-services-tasks", version.ref = "playServicesTasks" }
+
+# Image Cropper
+image-cropper = { group = "com.github.CanHub", name = "cropper", version.ref = "imageCropper" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

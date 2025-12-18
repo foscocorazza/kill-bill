@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -22,7 +23,9 @@ import com.example.killbill.ui.confirmation.ConfirmationScreen
 import com.example.killbill.ui.newsession.NewSessionScreen
 import com.example.killbill.ui.newsession.NewSessionViewModel
 import com.example.killbill.ui.scan.ScanReceiptScreen
+import com.example.killbill.ui.scan.ScanViewModel
 import com.example.killbill.ui.theme.KillBillTheme
+import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -43,6 +46,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun KillBillApp() {
     val navController = rememberNavController()
+    val scanViewModel: ScanViewModel = viewModel()
+
     NavHost(navController = navController, startDestination = "new_session") {
         composable("new_session") {
             val viewModel: NewSessionViewModel = viewModel(factory = NewSessionViewModel.Factory)
@@ -58,22 +63,36 @@ fun KillBillApp() {
             arguments = listOf(navArgument("payer") { type = NavType.StringType })
         ) {
             val payer = it.arguments?.getString("payer") ?: ""
+            val scope = rememberCoroutineScope()
             ScanReceiptScreen(
-                payer = payer,
-                onScanClicked = {
-                    navController.navigate("receipt_breakdown/$payer")
+                onImageCropped = { uri ->
+                    scope.launch {
+                        val ocrText = scanViewModel.getRecognizedText(uri)
+                        val encodedOcrText = Uri.encode(ocrText)
+                        navController.navigate("receipt_breakdown/$payer/$encodedOcrText") {
+                            popUpTo("scan_receipt/{payer}") { inclusive = true }
+                        }
+                    }
+                },
+                onCancelled = {
+                    navController.popBackStack()
                 }
             )
         }
         composable(
-            route = "receipt_breakdown/{payer}",
-            arguments = listOf(navArgument("payer") { type = NavType.StringType })
+            route = "receipt_breakdown/{payer}/{ocrText}",
+            arguments = listOf(
+                navArgument("payer") { type = NavType.StringType },
+                navArgument("ocrText") { type = NavType.StringType }
+            )
         ) {
             val payer = it.arguments?.getString("payer") ?: ""
+            val ocrText = it.arguments?.getString("ocrText") ?: ""
             val breakdownViewModel: ReceiptBreakdownViewModel = viewModel(factory = ReceiptBreakdownViewModel.Factory)
             ReceiptBreakdownScreen(
                 payer = payer,
                 viewModel = breakdownViewModel,
+                ocrText = ocrText,
                 onConfirm = { items, splits, total ->
                     val itemsJson = Uri.encode(Json.encodeToString(items))
                     val splitsJson = Uri.encode(Json.encodeToString(splits))
@@ -91,7 +110,19 @@ fun KillBillApp() {
             )
         ) {
             val payer = it.arguments?.getString("payer") ?: ""
-            ConfirmationScreen(payer = payer)
+            ConfirmationScreen(
+                payer = payer,
+                onScanNext = {
+                    navController.navigate("scan_receipt/$payer") {
+                        popUpTo("new_session")
+                    }
+                },
+                onFinish = {
+                    navController.navigate("new_session") {
+                        popUpTo("new_session") { inclusive = true }
+                    }
+                }
+            )
         }
     }
 }

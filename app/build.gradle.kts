@@ -78,6 +78,14 @@ dependencies {
     // Serialization
     implementation(libs.kotlinx.serialization.json)
 
+    // ML Kit
+    implementation(libs.mlkit.text.recognition)
+    implementation(libs.play.services.tasks)
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
+
+    // Image Cropper
+    implementation("com.vanniktech:android-image-cropper:4.3.3")
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
