@@ -1,0 +1,42 @@
+package com.example.killbill.data
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
+import com.example.killbill.data.dao.ReceiptDao
+import com.example.killbill.data.dao.ReceiptEntryDao
+import com.example.killbill.data.dao.SplitDao
+import com.example.killbill.data.dao.UserDao
+import com.example.killbill.data.model.DateConverter
+import com.example.killbill.data.model.Receipt
+import com.example.killbill.data.model.ReceiptEntry
+import com.example.killbill.data.model.Split
+import com.example.killbill.data.model.User
+
+@Database(entities = [User::class, Receipt::class, ReceiptEntry::class, Split::class], version = 1)
+@TypeConverters(DateConverter::class)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun userDao(): UserDao
+    abstract fun receiptDao(): ReceiptDao
+    abstract fun receiptEntryDao(): ReceiptEntryDao
+    abstract fun splitDao(): SplitDao
+
+    companion object {
+        @Volatile
+        private var INSTANCE: AppDatabase? = null
+
+        fun getDatabase(context: Context): AppDatabase {
+            return INSTANCE ?: synchronized(this) {
+                val instance = Room.databaseBuilder(
+                    context.applicationContext,
+                    AppDatabase::class.java,
+                    "kill_bill_database"
+                ).build()
+                INSTANCE = instance
+                instance
+            }
+        }
+    }
+}
