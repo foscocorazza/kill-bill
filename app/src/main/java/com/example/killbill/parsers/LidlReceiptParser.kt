@@ -1,72 +1,110 @@
 package com.example.killbill.parsers
 
+import android.util.Log
 import java.util.regex.Pattern
 
 object LidlReceiptParser {
 
-    // A simple regex to find anything that looks like a price (e.g., 12,34)
-    private val PRICE_REGEX = Pattern.compile("\\b(\\d+,\\d{2})\\b")
+    private const val TAG = "LidlReceiptParser"
 
-    // Keywords that are often found in the footer and can be ignored.
-    private val FOOTER_KEYWORDS = setOf("SUM", "Kort", "ink.moms", "CVR.nr", "Kortholders", "KBB", "TOTAL")
+    // Updated synonyms and keywords based on the new logic
+    private val TOTAL_KEYWORDS_SYNONYMS = mapOf("SUR" to "TOTAL", "SUM" to "TOTAL", "SUH" to "TOTAL")
+    private val IGNORED_LINE_KEYWORDS = setOf("DKK")
+    private val IGNORED_LABEL_KEYWORDS = setOf("KORT")
+
+    // A regex to find all price-like occurrences in a line.
+    private val PRICE_REGEX = Pattern.compile("-?\\d+[,.]\\d+")
 
     fun parse(text: String): ParsedReceipt {
-        val lines = text.lines()
+        Log.d(TAG, "--- Starting new parsing logic ---")
+        Log.d(TAG, "--- Raw text lines ---")
+        text.lines().forEach { Log.d(TAG, "| $it") }
+        Log.d(TAG, "----------------------")
 
-        val potentialItems = mutableListOf<String>()
-        val prices = mutableListOf<Double>()
+        val items = mutableListOf<ParsedItem>()
         var total: Double? = null
 
-        // --- First Pass: Classify Lines ---
-        for (line in lines) {
+        for (line in text.lines()) {
             val trimmedLine = line.trim()
-            if (trimmedLine.isEmpty() || FOOTER_KEYWORDS.any { trimmedLine.startsWith(it, ignoreCase = true) }) {
-                if (trimmedLine.startsWith("TOTAL", ignoreCase = true)) {
-                    val matcher = PRICE_REGEX.matcher(trimmedLine)
-                    if (matcher.find()) {
-                        total = matcher.group(1).replace(",", ".").toDouble()
-                    }
-                }
-                continue // Ignore footer lines, but check for total
+            if (trimmedLine.isBlank()) {
+                continue
             }
 
+            // Rule 1: Ignore lines that are standalone keywords (e.g., "DKK")
+            if (IGNORED_LINE_KEYWORDS.contains(trimmedLine.uppercase())) {
+                Log.d(TAG, "Ignoring standalone keyword line: '$trimmedLine'")
+                continue
+            }
+
+            // Rule 2: Find the rightmost number to be the price.
             val matcher = PRICE_REGEX.matcher(trimmedLine)
-            if (matcher.find()) {
-                // This line contains a price.
-                val price = matcher.group(1).replace(",", ".").toDouble()
-                prices.add(price)
+            var lastMatch: java.util.regex.MatchResult? = null
+            while (matcher.find()) {
+                lastMatch = matcher.toMatchResult()
+            }
 
-                // The rest of the line is a potential item description
-                val description = matcher.replaceAll("").trim()
-                if (description.isNotEmpty()) {
-                    potentialItems.add(description)
+            if (lastMatch == null) {
+                Log.d(TAG, "No price found on line, skipping: '$trimmedLine'")
+                continue
+            }
+            
+            val priceString = lastMatch.group()
+            val price = parsePrice(priceString)
+            val priceStartIndex = lastMatch.start()
+
+            // The label is everything to the left of the rightmost price.
+            val rawLabel = trimmedLine.substring(0, priceStartIndex).trim()
+            val label = cleanLabel(rawLabel)
+
+            if (label.isBlank()) {
+                Log.d(TAG, "Line resulted in a blank label, skipping: '$trimmedLine'")
+                continue
+            }
+
+            // Rule 3: Ignore lines where the label is an ignored keyword (e.g., "Kort")
+            if (IGNORED_LABEL_KEYWORDS.any { label.uppercase().startsWith(it) }) {
+                Log.d(TAG, "Ignoring line with ignored label '$label' from line: '$trimmedLine'")
+                continue
+            }
+
+            // Check if the label is a synonym for TOTAL
+            var isTotal = false
+            for ((synonym, _) in TOTAL_KEYWORDS_SYNONYMS) {
+                if (label.uppercase().startsWith(synonym)) {
+                    total = price
+                    isTotal = true
+                    Log.d(TAG, "Found total: $total from line: '$trimmedLine'")
+                    break
                 }
-            } else {
-                // This line does not contain a price. Treat as a description.
-                potentialItems.add(trimmedLine)
+            }
+
+            if (!isTotal) {
+                val item = ParsedItem(label, price)
+                items.add(item)
+                Log.d(TAG, "Parsed item: $item")
             }
         }
 
-        // --- Second Pass: Match Descriptions to Prices ---
-        val items = mutableListOf<ParsedItem>()
-        var priceIndex = 0
-        for (i in potentialItems.indices) {
-            if (priceIndex < prices.size) {
-                // A simple heuristic: if a line has no numbers, it's probably a description
-                // that corresponds to the next available price.
-                if (!potentialItems[i].any { it.isDigit() }) {
-                    items.add(ParsedItem(potentialItems[i], prices[priceIndex++]))
-                }
-            }
-        }
-
-        // Handle the case where the description and price are on the same line
-        if (items.isEmpty() && potentialItems.isNotEmpty() && prices.isNotEmpty()) {
-             val combinedItems = potentialItems.zip(prices).map { (desc, price) -> ParsedItem(desc, price) }
-             items.addAll(combinedItems)
-        }
-
-
+        Log.d(TAG, "--- Parsing finished ---")
+        Log.d(TAG, "Items: ${items.joinToString()}")
+        Log.d(TAG, "Total: $total")
+        Log.d(TAG, "------------------------")
         return ParsedReceipt(items, total)
+    }
+
+    private fun parsePrice(priceString: String): Double {
+        // Keep only digits, the decimal separator, and the negative sign.
+        return priceString.replace(',', '.')
+            .filter { it.isDigit() || it == '.' || it == '-' }
+            .toDoubleOrNull() ?: 0.0
+    }
+
+    private fun cleanLabel(rawLabel: String): String {
+        // "everything else, minus numbers, is the label"
+        return rawLabel
+            .replace(Regex("[0-9,.]"), "") // Remove all digits, commas, and dots.
+            .replace(Regex("\\s+"), " ")   // Collapse consecutive whitespace into a single space.
+            .trim()
+            .lowercase()
     }
 }

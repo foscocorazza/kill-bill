@@ -67,7 +67,11 @@ fun KillBillApp() {
             ScanReceiptScreen(
                 onImageCropped = { uri ->
                     scope.launch {
-                        val ocrText = scanViewModel.getRecognizedText(uri, 20)
+                        for(i in 2..4) {
+                            scanViewModel.getRecognizedText(uri, i/10f)
+                        }
+                        
+                        val ocrText = scanViewModel.getRecognizedText(uri, 0.3f)
                         val encodedOcrText = Uri.encode(ocrText)
                         navController.navigate("receipt_breakdown/$payer/$encodedOcrText") {
                             popUpTo("scan_receipt/{payer}") { inclusive = true }
