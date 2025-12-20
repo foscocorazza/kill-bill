@@ -54,9 +54,14 @@ class SavedItemsViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    fun mergeItems(fromItemId: Long, toItemId: Long) {
+    fun mergeItems(ids: List<Long>) {
         viewModelScope.launch {
-            splitDao.mergeItems(fromItemId, toItemId)
+            if (ids.size < 2) return@launch
+            val toItemId = ids.first()
+            val fromItemIds = ids.drop(1)
+            fromItemIds.forEach { fromItemId ->
+                splitDao.mergeItems(fromItemId, toItemId)
+            }
             loadSavedItems()
         }
     }
