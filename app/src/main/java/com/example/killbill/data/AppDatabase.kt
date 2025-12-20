@@ -10,12 +10,14 @@ import com.example.killbill.data.dao.ReceiptEntryDao
 import com.example.killbill.data.dao.SplitDao
 import com.example.killbill.data.dao.UserDao
 import com.example.killbill.data.model.DateConverter
+import com.example.killbill.data.model.ItemSplit
+import com.example.killbill.data.model.ItemSynonym
 import com.example.killbill.data.model.Receipt
 import com.example.killbill.data.model.ReceiptEntry
-import com.example.killbill.data.model.Split
+import com.example.killbill.data.model.SavedItem
 import com.example.killbill.data.model.User
 
-@Database(entities = [User::class, Receipt::class, ReceiptEntry::class, Split::class], version = 1)
+@Database(entities = [User::class, Receipt::class, ReceiptEntry::class, SavedItem::class, ItemSynonym::class, ItemSplit::class], version = 2)
 @TypeConverters(DateConverter::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
@@ -33,7 +35,9 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "kill_bill_database"
-                ).build()
+                )
+                .fallbackToDestructiveMigration()
+                .build()
                 INSTANCE = instance
                 instance
             }

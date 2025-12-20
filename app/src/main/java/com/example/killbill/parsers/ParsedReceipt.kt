@@ -12,5 +12,6 @@ data class ParsedReceipt(
 data class ParsedItem(
     val description: String,
     val amount: Double,
-    val discount: Double? = null
+    val discount: Double? = null,
+    val savedItemId: Long? = null
 )

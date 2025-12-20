@@ -22,6 +22,7 @@ import com.example.killbill.ui.breakdown.ReceiptBreakdownViewModel
 import com.example.killbill.ui.confirmation.ConfirmationScreen
 import com.example.killbill.ui.newsession.NewSessionScreen
 import com.example.killbill.ui.newsession.NewSessionViewModel
+import com.example.killbill.ui.saveditems.SavedItemsScreen
 import com.example.killbill.ui.scan.ScanReceiptScreen
 import com.example.killbill.ui.scan.ScanViewModel
 import com.example.killbill.ui.theme.KillBillTheme
@@ -55,6 +56,7 @@ fun KillBillApp() {
                 onStartSession = { payer ->
                     navController.navigate("scan_receipt/$payer")
                 },
+                onManageItems = { navController.navigate("saved_items") },
                 viewModel = viewModel
             )
         }
@@ -98,6 +100,7 @@ fun KillBillApp() {
                 viewModel = breakdownViewModel,
                 ocrText = ocrText,
                 onConfirm = { items, splits, total ->
+                    breakdownViewModel.saveSplits()
                     val itemsJson = Uri.encode(Json.encodeToString(items))
                     val splitsJson = Uri.encode(Json.encodeToString(splits))
                     navController.navigate("confirmation_screen/$payer/$itemsJson/$splitsJson/$total")
@@ -127,6 +130,9 @@ fun KillBillApp() {
                     }
                 }
             )
+        }
+        composable("saved_items") {
+            SavedItemsScreen()
         }
     }
 }

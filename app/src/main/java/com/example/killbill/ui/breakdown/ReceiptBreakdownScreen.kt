@@ -162,6 +162,7 @@ fun ReceiptBreakdownScreen(
 
             Button(
                 onClick = { 
+                    viewModel.saveSplits()
                     onConfirm(items, itemSplits, parsedReceipt.total ?: 0.0)
                 },
                 modifier = Modifier.fillMaxWidth()

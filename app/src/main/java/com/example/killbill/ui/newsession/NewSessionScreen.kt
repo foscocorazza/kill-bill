@@ -24,14 +24,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.killbill.ui.theme.KillBillTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NewSessionScreen(
     onStartSession: (String) -> Unit,
-    viewModel: NewSessionViewModel = viewModel()
+    onManageItems: () -> Unit,
+    viewModel: NewSessionViewModel
 ) {
     val payers by viewModel.payers.collectAsState()
     var expanded by remember { mutableStateOf(false) }
@@ -83,13 +83,11 @@ fun NewSessionScreen(
         ) {
             Text("Start Session")
         }
-    }
-}
 
-@Preview(showBackground = true)
-@Composable
-fun NewSessionScreenPreview() {
-    KillBillTheme {
-        NewSessionScreen(onStartSession = {})
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Button(onClick = onManageItems) {
+            Text("Manage Items")
+        }
     }
 }

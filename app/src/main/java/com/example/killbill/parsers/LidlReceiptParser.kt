@@ -1,21 +1,24 @@
 package com.example.killbill.parsers
 
 import android.util.Log
+import com.example.killbill.data.dao.SplitDao
+import com.example.killbill.data.model.ItemSynonym
+import com.example.killbill.data.model.SavedItem
 import java.util.regex.Pattern
 
-object LidlReceiptParser {
+class LidlReceiptParser(private val splitDao: SplitDao) {
 
-    private const val TAG = "LidlReceiptParser"
-    
+    private val TAG = "LidlReceiptParser"
+
     private val TOTAL_KEYWORDS_SYNONYMS = mapOf("SUR" to "TOTAL", "SUM" to "TOTAL", "SUH" to "TOTAL")
     private val DISCOUNT_KEYWORDS_SYNONYMS = setOf("RABAT", "RAIIAT", "RALAT")
     private val IGNORED_LINE_KEYWORDS = setOf("DKK")
     private val IGNORED_LABEL_KEYWORDS = setOf("KORT")
+    private val USELESS_WORDS = setOf("kg", "x")
 
-    // A regex to find all price-like occurrences in a line.
     private val PRICE_REGEX = Pattern.compile("-?\\d+[,.]\\d+")
 
-    fun parse(text: String): ParsedReceipt {
+    suspend fun parse(text: String): ParsedReceipt {
         Log.d(TAG, "--- Starting new parsing logic ---")
         Log.d(TAG, "--- Raw text lines ---")
         text.lines().forEach { Log.d(TAG, "| $it") }
@@ -52,25 +55,22 @@ object LidlReceiptParser {
             val price = parsePrice(priceString)
             val priceStartIndex = lastMatch.start()
 
-            // The label is everything to the left of the rightmost price.
             val rawLabel = trimmedLine.substring(0, priceStartIndex).trim()
-            val label = cleanLabel(rawLabel)
+            val (finalLabel, savedItemId) = getFinalLabelAndId(rawLabel)
 
-            if (label.isBlank()) {
+            if (finalLabel.isBlank()) {
                 Log.d(TAG, "Line resulted in a blank label, skipping: '$trimmedLine'")
                 continue
             }
 
-            // Rule 3: Ignore lines where the label is an ignored keyword (e.g., "Kort")
-            if (IGNORED_LABEL_KEYWORDS.any { label.uppercase().startsWith(it) }) {
-                Log.d(TAG, "Ignoring line with ignored label '$label' from line: '$trimmedLine'")
+            if (IGNORED_LABEL_KEYWORDS.any { finalLabel.uppercase().startsWith(it) }) {
+                Log.d(TAG, "Ignoring line with ignored label '$finalLabel' from line: '$trimmedLine'")
                 continue
             }
 
-            // Check if the label is a synonym for TOTAL
             var isTotal = false
             for ((synonym, _) in TOTAL_KEYWORDS_SYNONYMS) {
-                if (label.uppercase().startsWith(synonym)) {
+                if (finalLabel.uppercase().startsWith(synonym)) {
                     total = price
                     isTotal = true
                     Log.d(TAG, "Found total: $total from line: '$trimmedLine'")
@@ -80,9 +80,8 @@ object LidlReceiptParser {
 
             var isDiscount = false
             for (synonym in DISCOUNT_KEYWORDS_SYNONYMS) {
-                if (label.uppercase().startsWith(synonym)) {
+                if (finalLabel.uppercase().startsWith(synonym)) {
                     isDiscount = true
-                    // Apply discount to the last item
                     val lastItem = items.lastOrNull()
                     if (lastItem != null) {
                         items[items.size - 1] = lastItem.copy(discount = (lastItem.discount ?: 0.0) + price)
@@ -95,7 +94,7 @@ object LidlReceiptParser {
             }
 
             if (!isTotal && !isDiscount) {
-                val item = ParsedItem(label, price)
+                val item = ParsedItem(finalLabel, price)
                 items.add(item)
                 Log.d(TAG, "Parsed item: $item")
             }
@@ -109,18 +108,35 @@ object LidlReceiptParser {
     }
 
     private fun parsePrice(priceString: String): Double {
-        // Keep only digits, the decimal separator, and the negative sign.
         return priceString.replace(',', '.')
             .filter { it.isDigit() || it == '.' || it == '-' }
             .toDoubleOrNull() ?: 0.0
     }
 
+    private suspend fun getFinalLabelAndId(rawLabel: String): Pair<String, Long?> {
+        val cleanedLabel = cleanLabel(rawLabel)
+        val synonym = splitDao.getSynonym(cleanedLabel)
+        return if (synonym != null) {
+            val savedItem = splitDao.getAllSavedItems().find { it.id == synonym.savedItemId }
+            Pair(savedItem?.canonicalName ?: cleanedLabel, savedItem?.id)
+        } else {
+            val savedItem = splitDao.getSavedItemByName(cleanedLabel)
+            if (savedItem != null) {
+                Pair(savedItem.canonicalName, savedItem.id)
+            } else {
+                val newItem = SavedItem(canonicalName = cleanedLabel)
+                val newId = splitDao.insertSavedItem(newItem)
+                splitDao.insertSynonym(ItemSynonym(cleanedLabel, newId))
+                Pair(cleanedLabel, newId)
+            }
+        }
+    }
+
     private fun cleanLabel(rawLabel: String): String {
-        // "everything else, minus numbers, is the label"
-        return rawLabel
-            .replace(Regex("[0-9,.]"), "") // Remove all digits, commas, and dots.
-            .replace(Regex("\\s+"), " ")   // Collapse consecutive whitespace into a single space.
+        var cleaned = rawLabel.lowercase()
+        USELESS_WORDS.forEach { cleaned = cleaned.replace(it, "") }
+        return cleaned.replace(Regex("[0-9,.]"), "")
+            .replace(Regex("\\s+"), "")
             .trim()
-            .lowercase()
     }
 }

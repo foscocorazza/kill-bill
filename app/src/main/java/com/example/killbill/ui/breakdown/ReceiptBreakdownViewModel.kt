@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.example.killbill.data.AppDatabase
+import com.example.killbill.data.model.ItemSplit
 import com.example.killbill.data.model.User
 import com.example.killbill.parsers.LidlReceiptParser
 import com.example.killbill.parsers.ParsedItem
@@ -20,6 +21,8 @@ import kotlinx.coroutines.launch
 class ReceiptBreakdownViewModel(application: Application) : AndroidViewModel(application) {
 
     private val userDao = AppDatabase.getDatabase(application).userDao()
+    private val splitDao = AppDatabase.getDatabase(application).splitDao()
+    private val receiptParser = LidlReceiptParser(splitDao)
 
     private val _receipt = MutableStateFlow<ParsedReceipt?>(null)
     val receipt: StateFlow<ParsedReceipt?> = _receipt.asStateFlow()
@@ -30,7 +33,6 @@ class ReceiptBreakdownViewModel(application: Application) : AndroidViewModel(app
     private val _items = MutableStateFlow<List<ParsedItem>>(emptyList())
     val items: StateFlow<List<ParsedItem>> = _items.asStateFlow()
 
-    // Map<ItemDescription, Map<UserId, IsSelected>>
     private val _itemSplits = MutableStateFlow<Map<String, Map<Int, Boolean>>>(emptyMap())
     val itemSplits: StateFlow<Map<String, Map<Int, Boolean>>> = _itemSplits.asStateFlow()
 
@@ -47,15 +49,23 @@ class ReceiptBreakdownViewModel(application: Application) : AndroidViewModel(app
     }
 
     fun parseOcrText(text: String) {
-        val parsedReceipt = LidlReceiptParser.parse(text)
-        _receipt.value = parsedReceipt
-        _items.value = parsedReceipt.items
-        val initialSplits = parsedReceipt.items.associate { item ->
-            val userSplits = _users.value.associate { user -> user.id to false }
-            item.description to userSplits
+        viewModelScope.launch {
+            val parsedReceipt = receiptParser.parse(text)
+            _receipt.value = parsedReceipt
+            _items.value = parsedReceipt.items
+            val initialSplits = mutableMapOf<String, Map<Int, Boolean>>()
+            for (item in parsedReceipt.items) {
+                val savedSplit = item.savedItemId?.let { splitDao.getSplit(it) }
+                if (savedSplit != null) {
+                    val userIds = savedSplit.userIds.split(",").mapNotNull { it.toIntOrNull() }.toSet()
+                    initialSplits[item.description] = _users.value.associate { it.id to userIds.contains(it.id) }
+                } else {
+                    initialSplits[item.description] = _users.value.associate { it.id to false }
+                }
+            }
+            _itemSplits.value = initialSplits
+            calculateSplitTotal()
         }
-        _itemSplits.value = initialSplits
-        calculateSplitTotal()
     }
 
     fun toggleSplit(itemDescription: String, userId: Int) {
@@ -126,6 +136,18 @@ class ReceiptBreakdownViewModel(application: Application) : AndroidViewModel(app
             }
         }
         calculateSplitTotal()
+    }
+
+    public fun saveSplits() {
+        viewModelScope.launch {
+            _itemSplits.value.forEach { (description, split) ->
+                val item = _items.value.find { it.description == description }
+                if (item?.savedItemId != null) {
+                    val userIds = split.filter { it.value }.keys.joinToString(",")
+                    splitDao.insertSplit(ItemSplit(item.savedItemId, userIds))
+                }
+            }
+        }
     }
 
     private fun calculateSplitTotal() {
