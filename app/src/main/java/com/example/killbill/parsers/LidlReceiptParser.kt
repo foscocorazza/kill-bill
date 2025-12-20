@@ -11,7 +11,7 @@ class LidlReceiptParser(private val splitDao: SplitDao) {
     private val TAG = "LidlReceiptParser"
 
     private val TOTAL_KEYWORDS_SYNONYMS = mapOf("SUR" to "TOTAL", "SUM" to "TOTAL", "SUH" to "TOTAL")
-    private val DISCOUNT_KEYWORDS_SYNONYMS = setOf("RABAT", "RAIIAT", "RALAT")
+    private val DISCOUNT_KEYWORDS_SYNONYMS = setOf("RABAT", "RAIIAT", "RALAT", "RALBAT")
     private val IGNORED_LINE_KEYWORDS = setOf("DKK")
     private val IGNORED_LABEL_KEYWORDS = setOf("KORT")
     private val USELESS_WORDS = setOf("kg", "x")
@@ -33,13 +33,11 @@ class LidlReceiptParser(private val splitDao: SplitDao) {
                 continue
             }
 
-            // Rule 1: Ignore lines that are standalone keywords (e.g., "DKK")
             if (IGNORED_LINE_KEYWORDS.contains(trimmedLine.uppercase())) {
                 Log.d(TAG, "Ignoring standalone keyword line: '$trimmedLine'")
                 continue
             }
 
-            // Rule 2: Find the rightmost number to be the price.
             val matcher = PRICE_REGEX.matcher(trimmedLine)
             var lastMatch: java.util.regex.MatchResult? = null
             while (matcher.find()) {
@@ -50,7 +48,7 @@ class LidlReceiptParser(private val splitDao: SplitDao) {
                 Log.d(TAG, "No price found on line, skipping: '$trimmedLine'")
                 continue
             }
-            
+
             val priceString = lastMatch.group()
             val price = parsePrice(priceString)
             val priceStartIndex = lastMatch.start()
@@ -94,7 +92,7 @@ class LidlReceiptParser(private val splitDao: SplitDao) {
             }
 
             if (!isTotal && !isDiscount) {
-                val item = ParsedItem(finalLabel, price)
+                val item = ParsedItem(description = finalLabel, amount = price, savedItemId = savedItemId)
                 items.add(item)
                 Log.d(TAG, "Parsed item: $item")
             }
@@ -117,8 +115,13 @@ class LidlReceiptParser(private val splitDao: SplitDao) {
         val cleanedLabel = cleanLabel(rawLabel)
         val synonym = splitDao.getSynonym(cleanedLabel)
         return if (synonym != null) {
-            val savedItem = splitDao.getAllSavedItems().find { it.id == synonym.savedItemId }
-            Pair(savedItem?.canonicalName ?: cleanedLabel, savedItem?.id)
+            var savedItem = splitDao.getAllSavedItems().find { it.id == synonym.savedItemId }
+            if(savedItem == null) {
+                savedItem = SavedItem(canonicalName = cleanedLabel)
+                splitDao.insertSynonym(ItemSynonym(cleanedLabel, savedItem.id))
+                splitDao.insertSavedItem(savedItem)
+            }
+            Pair(savedItem.canonicalName, savedItem.id)
         } else {
             val savedItem = splitDao.getSavedItemByName(cleanedLabel)
             if (savedItem != null) {

@@ -61,6 +61,13 @@ class SavedItemsViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    fun nukeAll() {
+        viewModelScope.launch {
+            splitDao.nukeAll()
+            loadSavedItems()
+        }
+    }
+
     companion object {
         val Factory: ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")

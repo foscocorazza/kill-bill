@@ -138,13 +138,13 @@ class ReceiptBreakdownViewModel(application: Application) : AndroidViewModel(app
         calculateSplitTotal()
     }
 
-    public fun saveSplits() {
+    fun saveSplits() {
         viewModelScope.launch {
             _itemSplits.value.forEach { (description, split) ->
-                val item = _items.value.find { it.description == description }
-                if (item?.savedItemId != null) {
+                val savedItem = splitDao.getSavedItemByName(description)
+                if (savedItem != null) {
                     val userIds = split.filter { it.value }.keys.joinToString(",")
-                    splitDao.insertSplit(ItemSplit(item.savedItemId, userIds))
+                    splitDao.insertSplit(ItemSplit(savedItem.id, userIds))
                 }
             }
         }

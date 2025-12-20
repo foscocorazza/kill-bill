@@ -29,10 +29,12 @@ fun SavedItemsScreen(
     val splits by viewModel.splits.collectAsState()
 
     Column {
-        LazyColumn {
+        LazyColumn(modifier = Modifier.weight(1f)) {
             items(savedItems) { item ->
                 Column {
-                    Row(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+                    Row(modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(8.dp)) {
                         Text(text = item.canonicalName, modifier = Modifier.weight(1f))
                         IconButton(onClick = { /* TODO: Implement rename */ }) {
                             Icon(Icons.Default.Edit, contentDescription = "Rename Item")
@@ -48,8 +50,13 @@ fun SavedItemsScreen(
                 }
             }
         }
-        Button(onClick = { /* TODO: Implement merge */ }) {
-            Text("Merge")
+        Row {
+            Button(onClick = { /* TODO: Implement merge */ }) {
+                Text("Merge")
+            }
+            Button(onClick = { viewModel.nukeAll() }) {
+                Text("Nuke All")
+            }
         }
     }
 }

@@ -50,4 +50,20 @@ interface SplitDao {
         updateSynonymsSavedItemId(fromItemId, toItemId)
         deleteSavedItem(fromItemId)
     }
+
+    @Query("DELETE FROM item_synonym")
+    suspend fun clearSynonyms()
+
+    @Query("DELETE FROM item_split")
+    suspend fun clearSplits()
+
+    @Query("DELETE FROM saved_item")
+    suspend fun clearSavedItems()
+
+    @Transaction
+    suspend fun nukeAll() {
+        clearSynonyms()
+        clearSplits()
+        clearSavedItems()
+    }
 }
