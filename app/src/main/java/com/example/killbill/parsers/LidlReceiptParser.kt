@@ -6,9 +6,9 @@ import java.util.regex.Pattern
 object LidlReceiptParser {
 
     private const val TAG = "LidlReceiptParser"
-
-    // Updated synonyms and keywords based on the new logic
+    
     private val TOTAL_KEYWORDS_SYNONYMS = mapOf("SUR" to "TOTAL", "SUM" to "TOTAL", "SUH" to "TOTAL")
+    private val DISCOUNT_KEYWORDS_SYNONYMS = setOf("RABAT", "RAIIAT", "RALAT")
     private val IGNORED_LINE_KEYWORDS = setOf("DKK")
     private val IGNORED_LABEL_KEYWORDS = setOf("KORT")
 
@@ -78,7 +78,23 @@ object LidlReceiptParser {
                 }
             }
 
-            if (!isTotal) {
+            var isDiscount = false
+            for (synonym in DISCOUNT_KEYWORDS_SYNONYMS) {
+                if (label.uppercase().startsWith(synonym)) {
+                    isDiscount = true
+                    // Apply discount to the last item
+                    val lastItem = items.lastOrNull()
+                    if (lastItem != null) {
+                        items[items.size - 1] = lastItem.copy(discount = (lastItem.discount ?: 0.0) + price)
+                        Log.d(TAG, "Applied discount of $price to item ${lastItem.description}")
+                    } else {
+                        Log.d(TAG, "Found discount but no previous item to apply it to.")
+                    }
+                    break
+                }
+            }
+
+            if (!isTotal && !isDiscount) {
                 val item = ParsedItem(label, price)
                 items.add(item)
                 Log.d(TAG, "Parsed item: $item")

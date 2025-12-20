@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,7 +44,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.killbill.parsers.ParsedItem
 
-@ExperimentalLayoutApi
 @Composable
 fun ReceiptBreakdownScreen(
     payer: String,
@@ -81,23 +79,13 @@ fun ReceiptBreakdownScreen(
                 items(items) { item ->
                     val isIgnored = ignoredItems.contains(item.description)
                     val isAnyoneSelected = itemSplits[item.description]?.values?.any { it } ?: false
-                    val keyboardController = LocalSoftwareKeyboardController.current
-
-                    var textValue by remember { mutableStateOf("%.2f".format(item.amount)) }
-                    var isError by remember { mutableStateOf(false) }
-
-                    LaunchedEffect(item.amount) {
-                        if (textValue.replace(',', '.').toDoubleOrNull() != item.amount) {
-                           textValue = "%.2f".format(item.amount)
-                        }
-                    }
-
+                    
                     val rowColor = when {
                         isIgnored -> Color.Gray.copy(alpha = 0.2f)
                         !isAnyoneSelected -> Color.Red.copy(alpha = 0.1f)
                         else -> Color.Green.copy(alpha = 0.1f)
                     }
-
+                    
                     Column(modifier = Modifier.background(rowColor).padding(vertical = 4.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -105,46 +93,37 @@ fun ReceiptBreakdownScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(text = item.description, modifier = Modifier.weight(1f))
-                            OutlinedTextField(
-                                value = textValue,
-                                onValueChange = { 
-                                    textValue = it 
-                                    isError = it.replace(',', '.').toDoubleOrNull() == null
-                                },
-                                isError = isError,
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Number,
-                                    imeAction = ImeAction.Done
-                                ),
-                                keyboardActions = KeyboardActions(
-                                    onDone = {
-                                        if (!isError) {
-                                            viewModel.updateItemAmount(item.description, textValue)
-                                        }
-                                        keyboardController?.hide()
-                                    }
-                                ),
-                                modifier = Modifier.width(100.dp),
-                                enabled = !isIgnored
+                            EditableNumberField(
+                                value = item.amount,
+                                onValueChange = { viewModel.updateItemAmount(item.description, it) },
+                                isEnabled = !isIgnored
                             )
+                            item.discount?.let {
+                                EditableNumberField(
+                                    value = it,
+                                    onValueChange = { viewModel.updateItemDiscount(item.description, it) },
+                                    isEnabled = !isIgnored,
+                                    isDiscount = true
+                                )
+                            }
                             IconButton(onClick = { viewModel.toggleIgnoreItem(item.description) }) {
                                 Icon(Icons.Default.Delete, contentDescription = "Ignore Item")
                             }
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center,
+                            horizontalArrangement = Arrangement.SpaceAround,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             users.forEach { user ->
-                                
-                                Checkbox(
-                                    checked = itemSplits[item.description]?.get(user.id) ?: false,
-                                    onCheckedChange = { viewModel.toggleSplit(item.description, user.id) },
-                                    enabled = !isIgnored
-                                )
-                                Text(user.name.take(3).uppercase())
-                                
+                               // Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(
+                                        checked = itemSplits[item.description]?.get(user.id) ?: false,
+                                        onCheckedChange = { viewModel.toggleSplit(item.description, user.id) },
+                                        enabled = !isIgnored
+                                    )
+                                    Text(user.name.take(3).uppercase())
+                                //}
                             }
                             Checkbox(checked = false, onCheckedChange = { viewModel.selectAllForItem(item.description) })
                             Text("ALL")
@@ -198,4 +177,46 @@ fun ReceiptBreakdownScreen(
             }
         }
     }
+}
+
+@Composable
+private fun EditableNumberField(
+    value: Double,
+    onValueChange: (String) -> Unit,
+    isEnabled: Boolean,
+    isDiscount: Boolean = false
+) {
+    val keyboardController = LocalSoftwareKeyboardController.current
+    var textValue by remember { mutableStateOf(if (isDiscount && value > 0) "-%.2f".format(value) else "%.2f".format(value)) }
+    var isError by remember { mutableStateOf(false) }
+
+    LaunchedEffect(value) {
+        val currentValue = textValue.replace(',', '.').toDoubleOrNull()
+        if (currentValue != value) {
+            textValue = if (isDiscount && value > 0) "-%.2f".format(value) else "%.2f".format(value)
+        }
+    }
+
+    OutlinedTextField(
+        value = textValue,
+        onValueChange = { 
+            textValue = it 
+            isError = it.replace(',', '.').toDoubleOrNull() == null
+        },
+        isError = isError,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Number,
+            imeAction = ImeAction.Done
+        ),
+        keyboardActions = KeyboardActions(
+            onDone = {
+                if (!isError) {
+                    onValueChange(textValue)
+                }
+                keyboardController?.hide()
+            }
+        ),
+        modifier = Modifier.width(100.dp),
+        enabled = isEnabled
+    )
 }
