@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import com.example.killbill.data.AppDatabase
 import com.example.killbill.data.model.User
 import com.example.killbill.parsers.LidlReceiptParser
+import com.example.killbill.parsers.ParsedItem
 import com.example.killbill.parsers.ParsedReceipt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,9 +27,15 @@ class ReceiptBreakdownViewModel(application: Application) : AndroidViewModel(app
     private val _users = MutableStateFlow<List<User>>(emptyList())
     val users: StateFlow<List<User>> = _users.asStateFlow()
 
+    private val _items = MutableStateFlow<List<ParsedItem>>(emptyList())
+    val items: StateFlow<List<ParsedItem>> = _items.asStateFlow()
+
     // Map<ItemDescription, Map<UserId, IsSelected>>
     private val _itemSplits = MutableStateFlow<Map<String, Map<Int, Boolean>>>(emptyMap())
     val itemSplits: StateFlow<Map<String, Map<Int, Boolean>>> = _itemSplits.asStateFlow()
+
+    private val _ignoredItems = MutableStateFlow<Set<String>>(emptySet())
+    val ignoredItems: StateFlow<Set<String>> = _ignoredItems.asStateFlow()
 
     private val _splitTotal = MutableStateFlow(0.0)
     val splitTotal: StateFlow<Double> = _splitTotal.asStateFlow()
@@ -42,6 +49,7 @@ class ReceiptBreakdownViewModel(application: Application) : AndroidViewModel(app
     fun parseOcrText(text: String) {
         val parsedReceipt = LidlReceiptParser.parse(text)
         _receipt.value = parsedReceipt
+        _items.value = parsedReceipt.items
         val initialSplits = parsedReceipt.items.associate { item ->
             val userSplits = _users.value.associate { user -> user.id to false }
             item.description to userSplits
@@ -65,9 +73,51 @@ class ReceiptBreakdownViewModel(application: Application) : AndroidViewModel(app
         calculateSplitTotal()
     }
 
+    fun updateItemAmount(itemDescription: String, newAmount: String) {
+        val amount = newAmount.replace(',', '.').toDoubleOrNull() ?: 0.0
+        _items.update { currentItems ->
+            currentItems.map {
+                if (it.description == itemDescription) {
+                    it.copy(amount = amount)
+                } else {
+                    it
+                }
+            }
+        }
+        calculateSplitTotal()
+    }
+
+    fun toggleIgnoreItem(itemDescription: String) {
+        _ignoredItems.update { currentIgnored ->
+            if (currentIgnored.contains(itemDescription)) {
+                currentIgnored - itemDescription
+            } else {
+                currentIgnored + itemDescription
+            }
+        }
+        calculateSplitTotal()
+    }
+
+    fun selectAllForItem(itemDescription: String) {
+        _itemSplits.update { currentSplits ->
+            val itemSpecificSplits = currentSplits[itemDescription]
+            if (itemSpecificSplits != null) {
+                val allSelected = itemSpecificSplits.values.all { it }
+                val newSplits = itemSpecificSplits.mapValues { !allSelected }
+                currentSplits.toMutableMap().apply {
+                    this[itemDescription] = newSplits
+                }
+            } else {
+                currentSplits
+            }
+        }
+        calculateSplitTotal()
+    }
+
     private fun calculateSplitTotal() {
-        val items = _receipt.value?.items ?: emptyList()
+        val items = _items.value
         val splits = _itemSplits.value
+        val ignored = _ignoredItems.value
 
         val userTotals = mutableMapOf<Int, Double>()
         _users.value.forEach { user ->
@@ -75,13 +125,15 @@ class ReceiptBreakdownViewModel(application: Application) : AndroidViewModel(app
         }
 
         items.forEach { item ->
-            val itemSplits = splits[item.description]
-            val numberOfPeople = itemSplits?.count { it.value } ?: 0
-            val amountPerPerson = if (numberOfPeople > 0) item.amount / numberOfPeople else 0.0
+            if (!ignored.contains(item.description)) {
+                val itemSplits = splits[item.description]
+                val numberOfPeople = itemSplits?.count { it.value } ?: 0
+                val amountPerPerson = if (numberOfPeople > 0) item.amount / numberOfPeople else 0.0
 
-            itemSplits?.forEach { (userId, isSelected) ->
-                if (isSelected) {
-                    userTotals[userId] = (userTotals[userId] ?: 0.0) + amountPerPerson
+                itemSplits?.forEach { (userId, isSelected) ->
+                    if (isSelected) {
+                        userTotals[userId] = (userTotals[userId] ?: 0.0) + amountPerPerson
+                    }
                 }
             }
         }
