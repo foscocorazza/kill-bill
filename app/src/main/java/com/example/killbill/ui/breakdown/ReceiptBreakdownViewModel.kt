@@ -30,6 +30,9 @@ class ReceiptBreakdownViewModel(application: Application) : AndroidViewModel(app
     private val _itemSplits = MutableStateFlow<Map<String, Map<Int, Boolean>>>(emptyMap())
     val itemSplits: StateFlow<Map<String, Map<Int, Boolean>>> = _itemSplits.asStateFlow()
 
+    private val _splitTotal = MutableStateFlow(0.0)
+    val splitTotal: StateFlow<Double> = _splitTotal.asStateFlow()
+
     init {
         viewModelScope.launch {
             _users.value = userDao.getAll()
@@ -44,6 +47,7 @@ class ReceiptBreakdownViewModel(application: Application) : AndroidViewModel(app
             item.description to userSplits
         }
         _itemSplits.value = initialSplits
+        calculateSplitTotal()
     }
 
     fun toggleSplit(itemDescription: String, userId: Int) {
@@ -58,6 +62,30 @@ class ReceiptBreakdownViewModel(application: Application) : AndroidViewModel(app
                 currentSplits
             }
         }
+        calculateSplitTotal()
+    }
+
+    private fun calculateSplitTotal() {
+        val items = _receipt.value?.items ?: emptyList()
+        val splits = _itemSplits.value
+
+        val userTotals = mutableMapOf<Int, Double>()
+        _users.value.forEach { user ->
+            userTotals[user.id] = 0.0
+        }
+
+        items.forEach { item ->
+            val itemSplits = splits[item.description]
+            val numberOfPeople = itemSplits?.count { it.value } ?: 0
+            val amountPerPerson = if (numberOfPeople > 0) item.amount / numberOfPeople else 0.0
+
+            itemSplits?.forEach { (userId, isSelected) ->
+                if (isSelected) {
+                    userTotals[userId] = (userTotals[userId] ?: 0.0) + amountPerPerson
+                }
+            }
+        }
+        _splitTotal.value = userTotals.values.sum()
     }
 
     companion object {

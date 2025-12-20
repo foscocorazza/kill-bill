@@ -21,6 +21,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,6 +38,7 @@ fun ReceiptBreakdownScreen(
     val receipt by viewModel.receipt.collectAsState()
     val users by viewModel.users.collectAsState()
     val itemSplits by viewModel.itemSplits.collectAsState()
+    val splitTotal by viewModel.splitTotal.collectAsState()
 
     LaunchedEffect(ocrText) {
         viewModel.parseOcrText(ocrText)
@@ -84,13 +86,25 @@ fun ReceiptBreakdownScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            val totalFromSplits = splitTotal
+            val totalColor = if (totalFromSplits.toFloat() == (parsedReceipt.total?.toFloat() ?: 0f)) Color.Green else Color.Red
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = "Total from splits:", fontWeight = FontWeight.Bold, color = totalColor)
+                Text(text = "%.2f".format(totalFromSplits), fontWeight = FontWeight.Bold, color = totalColor)
+            }
+
             parsedReceipt.total?.let {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(text = "Total", fontWeight = FontWeight.Bold)
+                    Text(text = "Receipt total:", fontWeight = FontWeight.Bold)
                     Text(text = "%.2f".format(it), fontWeight = FontWeight.Bold)
                 }
             }
