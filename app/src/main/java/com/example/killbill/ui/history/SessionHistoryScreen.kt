@@ -14,6 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -22,10 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 @Composable
@@ -62,25 +61,27 @@ fun SessionHistoryItem(
     val sdf = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
     Card(
         modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(
             modifier = Modifier.padding(16.dp)
         ) {
             Text(
-                text = "Session from ${sdf.format(sessionDetails.session.creationDate)}",
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp
+                text = "Session from ${sdf.format(sessionDetails.session.creationDate)}".toUpperCase(Locale.getDefault()),
+                style = MaterialTheme.typography.headlineSmall,
             )
-            Text(text = "Payer: ${sessionDetails.payer.name}")
+            Text(text = "Payer: ${sessionDetails.payer.name}", style = MaterialTheme.typography.bodyLarge)
             val statusColor = when (sessionDetails.session.status) {
-                "ongoing" -> Color.Yellow
-                "concluded" -> Color.Green
-                else -> Color.Red
+                "ongoing" -> MaterialTheme.colorScheme.primary
+                "concluded" -> MaterialTheme.colorScheme.secondary
+                else -> MaterialTheme.colorScheme.error
             }
             Text(
                 text = "Status: ${sessionDetails.session.status}",
-                color = statusColor
+                color = statusColor,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(8.dp))
             HorizontalDivider()
@@ -93,8 +94,8 @@ fun SessionHistoryItem(
                             .padding(vertical = 4.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(text = "$userName owes ${sessionDetails.payer.name}")
-                        Text(text = "%.2f".format(total))
+                        Text(text = "$userName owes ${sessionDetails.payer.name}", style = MaterialTheme.typography.bodyLarge)
+                        Text(text = "%.2f".format(total), style = MaterialTheme.typography.bodyLarge)
                     }
                 }
             }
@@ -102,15 +103,15 @@ fun SessionHistoryItem(
             Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
                 if (sessionDetails.session.status == "concluded") {
                     Button(onClick = onReopen) {
-                        Text("Reopen")
+                        Text("Reopen".toUpperCase(Locale.getDefault()))
                     }
                 } else {
                     Button(onClick = onContinue) {
-                        Text("Continue")
+                        Text("Continue".toUpperCase(Locale.getDefault()))
                     }
                 }
                 Button(onClick = onDelete) {
-                    Text("Delete")
+                    Text("Delete".toUpperCase(Locale.getDefault()))
                 }
             }
         }
