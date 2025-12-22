@@ -17,7 +17,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -34,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.killbill.data.ImageSourceManager
+import com.example.killbill.ui.theme.KillBillTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,10 +60,10 @@ fun NewSessionScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.primary)
+                    .background(KillBillTheme.colorScheme.primary)
                     .border(
                         width = 2.dp,
-                        color = MaterialTheme.colorScheme.secondary,
+                        color = KillBillTheme.colorScheme.secondary,
                         shape = RoundedCornerShape(16.dp)
                     )
                     .padding(16.dp)
@@ -71,8 +71,8 @@ fun NewSessionScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = "Start a New Session".toUpperCase(),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.secondary,
+                        style = KillBillTheme.typography.headlineMedium,
+                        color = KillBillTheme.colorScheme.secondary,
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(16.dp))
@@ -88,8 +88,8 @@ fun NewSessionScreen(
                             label = { Text("Who is paying?") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                             colors = ExposedDropdownMenuDefaults.textFieldColors(
-                                focusedIndicatorColor = MaterialTheme.colorScheme.secondary,
-                                unfocusedIndicatorColor = MaterialTheme.colorScheme.secondary
+                                focusedIndicatorColor = KillBillTheme.colorScheme.secondary,
+                                unfocusedIndicatorColor = KillBillTheme.colorScheme.secondary
                             ),
                         )
                         ExposedDropdownMenu(
@@ -123,7 +123,7 @@ fun NewSessionScreen(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             var imageSource by remember { mutableStateOf(ImageSourceManager.getImageSource(context)) }
 
-            Text("Scan receipts using:", style = MaterialTheme.typography.titleMedium)
+            Text("Scan receipts using:", style = KillBillTheme.typography.titleMedium)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(
                     selected = imageSource == ImageSourceManager.SOURCE_CAMERA,
