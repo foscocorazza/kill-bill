@@ -73,6 +73,23 @@ class SessionHistoryViewModel(application: Application) : AndroidViewModel(appli
         _sessions.value = sessionDetailsList
     }
 
+    fun reopenSession(sessionId: Long) {
+        viewModelScope.launch {
+            val session = sessionDao.getSessionById(sessionId)
+            if (session != null && session.status == "concluded") {
+                sessionDao.update(session.copy(status = "ongoing"))
+                loadAllSessions()
+            }
+        }
+    }
+
+    fun deleteSession(session: Session) {
+        viewModelScope.launch {
+            sessionDao.delete(session)
+            loadAllSessions()
+        }
+    }
+
     companion object {
         val Factory: ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")

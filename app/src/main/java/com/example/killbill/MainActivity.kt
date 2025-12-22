@@ -80,9 +80,7 @@ fun KillBillApp() {
                     scope.launch {
                         val ocrText = scanViewModel.getRecognizedText(uri, 0.3f)
                         val encodedOcrText = Uri.encode(ocrText)
-                        navController.navigate("receipt_breakdown/$payer/$encodedOcrText/$sessionId") {
-                            popUpTo("scan_receipt/$payer/$sessionId") { inclusive = true }
-                        }
+                        navController.navigate("receipt_breakdown/$payer/$encodedOcrText/$sessionId")
                     }
                 },
                 onCancelled = {
@@ -106,22 +104,21 @@ fun KillBillApp() {
                 payer = payer,
                 viewModel = breakdownViewModel,
                 ocrText = ocrText,
-                onConfirm = { items, splits, total, type ->
+                onConfirm = { items, splits, total ->
                     breakdownViewModel.saveSplits()
                     val itemsJson = Uri.encode(Json.encodeToString(items))
                     val splitsJson = Uri.encode(Json.encodeToString(splits))
-                    navController.navigate("confirmation_screen/$payer/$itemsJson/$splitsJson/$total/$type/$sessionId")
+                    navController.navigate("confirmation_screen/$payer/$itemsJson/$splitsJson/$total/$sessionId")
                 }
             )
         }
         composable(
-            route = "confirmation_screen/{payer}/{items}/{splits}/{total}/{type}/{sessionId}",
+            route = "confirmation_screen/{payer}/{items}/{splits}/{total}/{sessionId}",
             arguments = listOf(
                 navArgument("payer") { type = NavType.StringType },
                 navArgument("items") { type = NavType.StringType },
                 navArgument("splits") { type = NavType.StringType },
                 navArgument("total") { type = NavType.FloatType },
-                navArgument("type") { type = NavType.StringType },
                 navArgument("sessionId") { type = NavType.LongType }
             )
         ) { backStackEntry ->
@@ -130,9 +127,7 @@ fun KillBillApp() {
             ConfirmationScreen(
                 payer = payer,
                 onScanNext = {
-                    navController.navigate("scan_receipt/$payer/$sessionId") {
-                        popUpTo("new_session")
-                    }
+                    navController.navigate("scan_receipt/$payer/$sessionId")
                 },
                 onFinish = {
                     navController.navigate("new_session") {
@@ -145,7 +140,13 @@ fun KillBillApp() {
             SavedItemsScreen()
         }
         composable("session_history") {
-            SessionHistoryScreen()
+             SessionHistoryScreen(
+                onContinueSession = { sessionId, payer ->
+                    navController.navigate("scan_receipt/$payer/$sessionId") {
+                        popUpTo("new_session")
+                    }
+                }
+            )
         }
     }
 }

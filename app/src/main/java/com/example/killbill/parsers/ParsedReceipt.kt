@@ -14,4 +14,6 @@ data class ParsedItem(
     val amount: Double,
     val discount: Double? = null,
     val savedItemId: Long? = null
-)
+) {
+    val discountedAmount: Double = amount + (discount ?: 0.0)
+}

@@ -49,7 +49,7 @@ fun ReceiptBreakdownScreen(
     payer: String,
     viewModel: ReceiptBreakdownViewModel = viewModel(factory = ReceiptBreakdownViewModel.Factory),
     ocrText: String,
-    onConfirm: (List<ParsedItem>, Map<String, Map<Int, Boolean>>, Double, String) -> Unit
+    onConfirm: (List<ParsedItem>, Map<String, Map<Int, Boolean>>, Double) -> Unit
 ) {
     val items by viewModel.items.collectAsState()
     val receipt by viewModel.receipt.collectAsState()
@@ -163,7 +163,7 @@ fun ReceiptBreakdownScreen(
             Button(
                 onClick = { 
                     viewModel.saveSplits()
-                    onConfirm(items, itemSplits, parsedReceipt.total ?: 0.0, "unknown")
+                    onConfirm(items, itemSplits, parsedReceipt.total ?: 0.0)
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {

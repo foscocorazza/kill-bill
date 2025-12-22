@@ -74,7 +74,7 @@ class ConfirmationViewModel(
         items.forEach { item ->
             val itemSplits = splits[item.description]
             val numberOfPeople = itemSplits?.count { it.value } ?: 1
-            val amountPerPerson = if (numberOfPeople > 0) item.amount / numberOfPeople else 0.0
+            val amountPerPerson = if (numberOfPeople > 0) (item.discountedAmount) / numberOfPeople else 0.0
 
             itemSplits?.forEach { (userId, isSelected) ->
                 if (isSelected) {

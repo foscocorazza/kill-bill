@@ -164,7 +164,7 @@ class ReceiptBreakdownViewModel(application: Application) : AndroidViewModel(app
             if (!ignored.contains(item.description)) {
                 val itemSplits = splits[item.description]
                 val numberOfPeople = itemSplits?.count { it.value } ?: 0
-                val finalAmount = item.amount + (item.discount ?: 0.0)
+                val finalAmount = item.discountedAmount
                 val amountPerPerson = if (numberOfPeople > 0) finalAmount / numberOfPeople else 0.0
 
                 itemSplits?.forEach { (userId, isSelected) ->

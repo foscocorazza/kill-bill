@@ -1,6 +1,7 @@
 package com.example.killbill.data.dao
 
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
@@ -14,12 +15,12 @@ interface SessionDao {
     @Update
     suspend fun update(session: Session)
 
+    @Delete
+    suspend fun delete(session: Session)
+
     @Query("SELECT * FROM sessions WHERE status = 'ongoing' LIMIT 1")
     suspend fun getOngoingSession(): Session?
 
-    @Query("SELECT * FROM sessions WHERE status = 'concluded' ORDER BY creationDate DESC")
-    suspend fun getConcludedSessions(): List<Session>
-    
     @Query("SELECT * FROM sessions ORDER BY creationDate DESC")
     suspend fun getAllSessions(): List<Session>
 
