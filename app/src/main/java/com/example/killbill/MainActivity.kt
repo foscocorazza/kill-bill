@@ -20,6 +20,7 @@ import androidx.navigation.navArgument
 import com.example.killbill.ui.breakdown.ReceiptBreakdownScreen
 import com.example.killbill.ui.breakdown.ReceiptBreakdownViewModel
 import com.example.killbill.ui.confirmation.ConfirmationScreen
+import com.example.killbill.ui.history.SessionHistoryScreen
 import com.example.killbill.ui.newsession.NewSessionScreen
 import com.example.killbill.ui.newsession.NewSessionViewModel
 import com.example.killbill.ui.saveditems.SavedItemsScreen
@@ -48,35 +49,39 @@ class MainActivity : ComponentActivity() {
 fun KillBillApp() {
     val navController = rememberNavController()
     val scanViewModel: ScanViewModel = viewModel()
+    val newSessionViewModel: NewSessionViewModel = viewModel(factory = NewSessionViewModel.Factory)
+    val scope = rememberCoroutineScope()
 
     NavHost(navController = navController, startDestination = "new_session") {
         composable("new_session") {
-            val viewModel: NewSessionViewModel = viewModel(factory = NewSessionViewModel.Factory)
             NewSessionScreen(
                 onStartSession = { payer ->
-                    navController.navigate("scan_receipt/$payer")
+                    scope.launch {
+                        val sessionId = newSessionViewModel.createSession(payer)
+                        navController.navigate("scan_receipt/$payer/$sessionId")
+                    }
                 },
                 onManageItems = { navController.navigate("saved_items") },
-                viewModel = viewModel
+                onShowHistory = { navController.navigate("session_history") },
+                viewModel = newSessionViewModel
             )
         }
         composable(
-            route = "scan_receipt/{payer}",
-            arguments = listOf(navArgument("payer") { type = NavType.StringType })
-        ) {
-            val payer = it.arguments?.getString("payer") ?: ""
-            val scope = rememberCoroutineScope()
+            route = "scan_receipt/{payer}/{sessionId}",
+            arguments = listOf(
+                navArgument("payer") { type = NavType.StringType },
+                navArgument("sessionId") { type = NavType.LongType }
+            )
+        ) { backStackEntry ->
+            val payer = backStackEntry.arguments?.getString("payer") ?: ""
+            val sessionId = backStackEntry.arguments?.getLong("sessionId") ?: 0L
             ScanReceiptScreen(
                 onImageCropped = { uri ->
                     scope.launch {
-                        for(i in 2..4) {
-                            scanViewModel.getRecognizedText(uri, i/10f)
-                        }
-                        
                         val ocrText = scanViewModel.getRecognizedText(uri, 0.3f)
                         val encodedOcrText = Uri.encode(ocrText)
-                        navController.navigate("receipt_breakdown/$payer/$encodedOcrText") {
-                            popUpTo("scan_receipt/{payer}") { inclusive = true }
+                        navController.navigate("receipt_breakdown/$payer/$encodedOcrText/$sessionId") {
+                            popUpTo("scan_receipt/$payer/$sessionId") { inclusive = true }
                         }
                     }
                 },
@@ -86,41 +91,46 @@ fun KillBillApp() {
             )
         }
         composable(
-            route = "receipt_breakdown/{payer}/{ocrText}",
+            route = "receipt_breakdown/{payer}/{ocrText}/{sessionId}",
             arguments = listOf(
                 navArgument("payer") { type = NavType.StringType },
-                navArgument("ocrText") { type = NavType.StringType }
+                navArgument("ocrText") { type = NavType.StringType },
+                navArgument("sessionId") { type = NavType.LongType }
             )
-        ) {
-            val payer = it.arguments?.getString("payer") ?: ""
-            val ocrText = it.arguments?.getString("ocrText") ?: ""
+        ) { backStackEntry ->
+            val payer = backStackEntry.arguments?.getString("payer") ?: ""
+            val ocrText = backStackEntry.arguments?.getString("ocrText") ?: ""
+            val sessionId = backStackEntry.arguments?.getLong("sessionId") ?: 0L
             val breakdownViewModel: ReceiptBreakdownViewModel = viewModel(factory = ReceiptBreakdownViewModel.Factory)
             ReceiptBreakdownScreen(
                 payer = payer,
                 viewModel = breakdownViewModel,
                 ocrText = ocrText,
-                onConfirm = { items, splits, total ->
+                onConfirm = { items, splits, total, type ->
                     breakdownViewModel.saveSplits()
                     val itemsJson = Uri.encode(Json.encodeToString(items))
                     val splitsJson = Uri.encode(Json.encodeToString(splits))
-                    navController.navigate("confirmation_screen/$payer/$itemsJson/$splitsJson/$total")
+                    navController.navigate("confirmation_screen/$payer/$itemsJson/$splitsJson/$total/$type/$sessionId")
                 }
             )
         }
         composable(
-            route = "confirmation_screen/{payer}/{items}/{splits}/{total}",
+            route = "confirmation_screen/{payer}/{items}/{splits}/{total}/{type}/{sessionId}",
             arguments = listOf(
                 navArgument("payer") { type = NavType.StringType },
                 navArgument("items") { type = NavType.StringType },
                 navArgument("splits") { type = NavType.StringType },
-                navArgument("total") { type = NavType.FloatType }
+                navArgument("total") { type = NavType.FloatType },
+                navArgument("type") { type = NavType.StringType },
+                navArgument("sessionId") { type = NavType.LongType }
             )
-        ) {
-            val payer = it.arguments?.getString("payer") ?: ""
+        ) { backStackEntry ->
+            val payer = backStackEntry.arguments?.getString("payer") ?: ""
+            val sessionId = backStackEntry.arguments?.getLong("sessionId") ?: 0L
             ConfirmationScreen(
                 payer = payer,
                 onScanNext = {
-                    navController.navigate("scan_receipt/$payer") {
+                    navController.navigate("scan_receipt/$payer/$sessionId") {
                         popUpTo("new_session")
                     }
                 },
@@ -133,6 +143,9 @@ fun KillBillApp() {
         }
         composable("saved_items") {
             SavedItemsScreen()
+        }
+        composable("session_history") {
+            SessionHistoryScreen()
         }
     }
 }

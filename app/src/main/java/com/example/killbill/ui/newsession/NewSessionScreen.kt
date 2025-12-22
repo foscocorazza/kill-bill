@@ -31,6 +31,7 @@ import com.example.killbill.ui.theme.KillBillTheme
 fun NewSessionScreen(
     onStartSession: (String) -> Unit,
     onManageItems: () -> Unit,
+    onShowHistory: () -> Unit,
     viewModel: NewSessionViewModel
 ) {
     val payers by viewModel.payers.collectAsState()
@@ -88,6 +89,12 @@ fun NewSessionScreen(
 
         Button(onClick = onManageItems) {
             Text("Manage Items")
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Button(onClick = onShowHistory) {
+            Text("Session History")
         }
     }
 }

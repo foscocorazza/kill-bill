@@ -31,11 +31,12 @@ fun ConfirmationScreen(
     onScanNext: () -> Unit,
     onFinish: () -> Unit
 ) {
-    val splitTotals by viewModel.splitTotals.collectAsState()
+    val currentReceiptSplitTotals by viewModel.currentReceiptSplitTotals.collectAsState()
+    val sessionSplitTotals by viewModel.sessionSplitTotals.collectAsState()
     val total by viewModel.total.collectAsState()
     val users by viewModel.users.collectAsState()
 
-    val totalFromSplits = splitTotals.values.sum()
+    val totalFromSplits = currentReceiptSplitTotals.values.sum()
     val totalColor = if (totalFromSplits.toFloat() == total.toFloat()) Color.Green else Color.Red
 
     Column(
@@ -54,9 +55,11 @@ fun ConfirmationScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        // Current Receipt Breakdown
+        Text(text = "Current Receipt Breakdown", fontWeight = FontWeight.Bold, fontSize = 20.sp)
         LazyColumn(modifier = Modifier.weight(1f)) {
             items(users) { user ->
-                val amountOwed = splitTotals[user.name] ?: 0.0
+                val amountOwed = currentReceiptSplitTotals[user.name] ?: 0.0
                 if (user.name != payer) { // Don't show the payer's own split
                     Row(
                         modifier = Modifier
@@ -94,14 +97,38 @@ fun ConfirmationScreen(
 
         Spacer(modifier = Modifier.height(32.dp))
 
+        // Session Breakdown
+        Text(text = "Session Total Breakdown", fontWeight = FontWeight.Bold, fontSize = 20.sp)
+        LazyColumn(modifier = Modifier.weight(1f)) {
+            items(users) { user ->
+                val sessionAmountOwed = sessionSplitTotals[user.name] ?: 0.0
+                val currentReceiptAmountOwed = currentReceiptSplitTotals[user.name] ?: 0.0
+                if (user.name != payer) { // Don't show the payer's own split
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(text = "${user.name} owes $payer")
+                        Text(text = "%.2f".format(sessionAmountOwed+currentReceiptAmountOwed))
+                    }
+                    HorizontalDivider()
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-            Button(onClick = onFinish) {
+            Button(onClick = { viewModel.finishSession(onFinish) }) {
                 Text("Finish Session")
             }
-            Button(onClick = onScanNext) {
+            Button(onClick = { viewModel.saveReceiptAndContinue(onScanNext) }) {
                 Text("Scan Next Receipt")
             }
         }
